@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GreenSheet Lab — MLCC 그린시트 데이터 관리</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161923;
+    --surface2: #1e2433;
+    --border: #2a3347;
+    --accent: #00e5c0;
+    --accent2: #ff6b35;
+    --accent3: #a78bfa;
+    --accent4: #60a5fa;
+    --text: #e8eaf0;
+    --text-muted: #6b7a99;
+    --success: #22d3a5;
+    --danger: #ff4d6d;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Noto Sans KR', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13,15,20,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 12px;
+    color: #000;
+  }
+
+  .logo-text { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text); }
+  .logo-text span { color: var(--accent); }
+  .logo-sub { font-size: 10px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+
+  .header-stats { display: flex; gap: 24px; }
+  .stat { text-align: center; }
+  .stat-val { font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--accent); }
+  .stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  .nav-tabs {
+    display: flex; gap: 4px;
+    padding: 16px 32px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    padding: 10px 20px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 6px 6px 0 0;
+    transition: all .2s;
+    border-bottom: 2px solid transparent;
+    position: relative; bottom: -1px;
+  }
+
+  .tab:hover { color: var(--text); background: var(--surface); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface); }
+
+  main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 18px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .card-title::before {
+    content: '';
+    width: 3px; height: 14px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group.span3 { grid-column: span 3; }
+
+  label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+  }
+
+  input, select, textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    transition: border-color .2s;
+    width: 100%;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,229,192,0.1);
+  }
+
+  select option { background: var(--surface2); }
+
+  /* ID 섹션 - 3열 그리드 */
+  .id-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  /* 원료 ID 섹션 */
+  .material-id-section {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 16px;
+  }
+
+  .material-id-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--accent3);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .material-id-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 1fr 36px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .material-id-row label {
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-muted);
+  }
+
+  /* 공정 조건 */
+  .process-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .prop-section {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .prop-section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .prop-section-title.surface-mod { color: #34d399; }
+  .prop-section-title.paste { color: #60a5fa; }
+  .prop-section-title.sheet { color: #a78bfa; }
+  .prop-section-title.powder { color: #fb923c; }
+  .prop-section-title.meas-surface { color: #34d399; }
+  .prop-section-title.meas-paste { color: #60a5fa; }
+  .prop-section-title.meas-sheet { color: #a78bfa; }
+
+  .prop-row {
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+
+  .prop-row label {
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+
+  .prop-unit {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: right;
+    margin-top: 2px;
+  }
+
+  .btn-remove {
+    width: 36px; height: 36px;
+    border: 1px solid var(--danger);
+    background: transparent;
+    color: var(--danger);
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    transition: all .2s;
+  }
+
+  .btn-remove:hover { background: var(--danger); color: #fff; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    transition: all .2s;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-primary { background: var(--accent); color: #000; font-weight: 700; }
+  .btn-primary:hover { background: #00c9aa; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,229,192,0.3); }
+
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { background: #e03358; }
+
+  .btn-export {
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+  }
+  .btn-export:hover { background: var(--accent2); color: #fff; }
+
+  .action-bar {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* 측정 물성 */
+  .meas-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  @media (min-width: 1100px) {
+    .meas-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  /* 표 */
+  .toolbar {
+    display: flex; gap: 12px; margin-bottom: 16px;
+    flex-wrap: wrap; align-items: center;
+  }
+
+  .search-box { flex: 1; min-width: 200px; position: relative; }
+  .search-box input { padding-left: 38px; }
+  .search-box::before {
+    content: '🔍';
+    position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%); font-size: 14px; z-index: 1;
+  }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    padding: 10px 14px; text-align: left;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--text-muted); border-bottom: 1px solid var(--border);
+    white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  .data-table th:hover { color: var(--accent); }
+  .data-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(42,51,71,0.5);
+    vertical-align: middle;
+  }
+  .data-table tr:hover td { background: rgba(0,229,192,0.03); }
+
+  .comp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .comp-tag {
+    font-size: 10px; padding: 2px 8px;
+    border-radius: 999px; border: 1px solid var(--border);
+    color: var(--text-muted); font-family: var(--mono);
+    white-space: nowrap;
+  }
+
+  .val-badge { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .val-badge.na { color: var(--text-muted); font-size: 11px; }
+
+  .row-actions { display: flex; gap: 6px; }
+
+  .btn-icon {
+    width: 30px; height: 30px;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; transition: all .2s;
+  }
+  .btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-icon.del:hover { border-color: var(--danger); color: var(--danger); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* 페이지네이션 */
+  .pagination { display: flex; gap: 6px; justify-content: center; margin-top: 16px; align-items: center; }
+  .page-btn {
+    width: 32px; height: 32px; border-radius: 6px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text-muted); cursor: pointer; font-size: 13px;
+    transition: all .2s; display: flex; align-items: center; justify-content: center;
+  }
+  .page-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; }
+  .page-btn:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+
+  /* sum warning */
+  .sum-warning { font-size: 12px; margin-top: 6px; display: none; padding: 6px 10px; border-radius: 6px; }
+  .sum-warning.show { display: block; }
+  .sum-warning.ok { background: rgba(34,211,165,0.1); color: var(--success); border: 1px solid rgba(34,211,165,0.3); }
+  .sum-warning.warn { background: rgba(255,107,53,0.1); color: var(--accent2); border: 1px solid rgba(255,107,53,0.3); }
+
+  /* Charts */
+  .chart-controls {
+    display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;
+  }
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .chart-card canvas { max-height: 260px; }
+  .chart-title {
+    font-family: var(--mono); font-size: 11px;
+    text-transform: uppercase; letter-spacing: 2px;
+    color: var(--text-muted); margin-bottom: 14px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--surface2); border: 1px solid var(--accent);
+    border-radius: 10px; padding: 14px 20px;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; z-index: 9999;
+    transform: translateY(80px); opacity: 0;
+    transition: all .3s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: none; opacity: 1; }
+  .toast.error { border-color: var(--danger); }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 500; display: none;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: 90%; max-width: 800px;
+    max-height: 85vh; overflow-y: auto;
+    padding: 28px;
+  }
+
+  .modal-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .modal-title {
+    font-family: var(--mono); font-size: 18px;
+    font-weight: 700; color: var(--accent);
+  }
+
+  /* 시트화 유무 토글 */
+  .toggle-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 8px;
+  }
+  .toggle-label { font-size: 12px; color: var(--text); }
+  input[type="checkbox"].toggle {
+    width: 36px; height: 20px;
+    appearance: none;
+    background: var(--border); border-radius: 999px;
+    cursor: pointer; position: relative;
+    transition: background .2s; border: none;
+    padding: 0;
+  }
+  input[type="checkbox"].toggle:checked { background: var(--accent); }
+  input[type="checkbox"].toggle::after {
+    content: '';
+    position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px;
+    background: #fff; border-radius: 50%;
+    transition: left .2s;
+  }
+  input[type="checkbox"].toggle:checked::after { left: 18px; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">GS</div>
+    <div>
+      <div class="logo-text">Green<span>Sheet</span> Lab</div>
+      <div class="logo-sub">MLCC 유무기 혼합물 데이터 플랫폼</div>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="stat">
+      <div class="stat-val" id="hTotalSamples">0</div>
+      <div class="stat-label">총 샘플</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="hTotalComps">0</div>
+      <div class="stat-label">조성 수</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="hLatestDate">—</div>
+      <div class="stat-label">최근 실험</div>
+    </div>
+  </div>
+</header>
+
+<div class="nav-tabs">
+  <button class="tab active" onclick="switchTab('input')">📋 데이터 입력</button>
+  <button class="tab" onclick="switchTab('list')">📊 데이터 목록</button>
+  <button class="tab" onclick="switchTab('chart')">📈 시각화</button>
+</div>
+
+<main>
+
+<!-- ===== INPUT TAB ===== -->
+<div class="section active" id="tab-input">
+
+  <!-- 기본 정보 -->
+  <div class="card">
+    <div class="card-title">기본 정보</div>
+    <div class="id-grid">
+      <div class="form-group">
+        <label>작업 ID</label>
+        <input type="text" id="workId" placeholder="예: S-250401-01-S/Y">
+      </div>
+      <div class="form-group">
+        <label>공정 ID</label>
+        <input type="text" id="processId" placeholder="예: MC-250401-01-S/Y">
+      </div>
+      <div class="form-group">
+        <label>조성 ID</label>
+        <input type="text" id="compositionId" placeholder="예: D1B1A1">
+      </div>
+      <div class="form-group">
+        <label>샘플 ID</label>
+        <input type="text" id="sampleId" placeholder="예: MC-250401-01-S/Y/01">
+      </div>
+      <div class="form-group">
+        <label>실험일</label>
+        <input type="date" id="expDate">
+      </div>
+      <div class="form-group">
+        <label>실험자</label>
+        <input type="text" id="researcher" placeholder="이름 또는 이니셜">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>비고</label>
+        <input type="text" id="notes" placeholder="특이사항, 제조 조건 등">
+      </div>
+    </div>
+
+    <!-- 원료 ID 섹션 -->
+    <div class="material-id-section">
+      <div class="material-id-title">🧱 원료 구성 ID</div>
+      <div style="display:grid; grid-template-columns:80px 1fr 1fr 36px; gap:8px; margin-bottom:6px; padding:0 2px;">
+        <span style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">유형</span>
+        <span style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">원료 ID</span>
+        <span style="font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">메모</span>
+        <span></span>
+      </div>
+      <!-- 원료 (Dielectric) -->
+      <div class="material-id-row" id="rawMaterialRow">
+        <label>원료 (D)</label>
+        <input type="text" id="rawMaterialId" placeholder="예: D1">
+        <input type="text" id="rawMaterialNote" placeholder="예: BaTiO₃ 파우더">
+        <div></div>
+      </div>
+      <!-- 바인더 -->
+      <div class="material-id-row" id="binderRow">
+        <label>바인더 (B)</label>
+        <input type="text" id="binderId" placeholder="예: B1">
+        <input type="text" id="binderNote" placeholder="예: PVB 바인더">
+        <div></div>
+      </div>
+      <!-- 첨가제 (동적 추가) -->
+      <div id="additiveList"></div>
+      <button class="btn btn-ghost" onclick="addAdditiveRow()" style="margin-top:8px; font-size:11px; padding:5px 14px;">＋ 첨가제(A) 추가</button>
+    </div>
+  </div>
+
+  <!-- 공정 조건 -->
+  <div class="card">
+    <div class="card-title">공정 조건</div>
+    <div class="process-grid">
+
+      <!-- 표면개질 -->
+      <div class="prop-section">
+        <div class="prop-section-title surface-mod">🔬 표면개질</div>
+        <div class="prop-row">
+          <label>원료 조성비</label>
+          <div>
+            <input type="text" id="proc_surf_ratio" placeholder="예: 3:1">
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>원료 양</label>
+          <div>
+            <input type="number" step="any" id="proc_surf_raw_amt" placeholder="—">
+            <div class="prop-unit">g</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>개질제 양</label>
+          <div>
+            <input type="number" step="any" id="proc_surf_modifier_amt" placeholder="—">
+            <div class="prop-unit">g</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>용매 양</label>
+          <div>
+            <input type="number" step="any" id="proc_surf_solvent_amt" placeholder="—">
+            <div class="prop-unit">mL</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>반응 온도</label>
+          <div>
+            <input type="number" step="any" id="proc_surf_temp" placeholder="—">
+            <div class="prop-unit">°C</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>반응 시간</label>
+          <div>
+            <input type="number" step="any" id="proc_surf_time" placeholder="—">
+            <div class="prop-unit">min</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 페이스트화 -->
+      <div class="prop-section">
+        <div class="prop-section-title paste">🧴 페이스트화</div>
+        <div class="prop-row">
+          <label>원료 양</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_raw_amt" placeholder="—">
+            <div class="prop-unit">g</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>바인더 양</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_binder_amt" placeholder="—">
+            <div class="prop-unit">g</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>첨가제 양</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_additive_amt" placeholder="—">
+            <div class="prop-unit">g</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>용매 양</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_solvent_amt" placeholder="—">
+            <div class="prop-unit">mL</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>혼합 온도</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_temp" placeholder="—">
+            <div class="prop-unit">°C</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>혼합 시간</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_time" placeholder="—">
+            <div class="prop-unit">min</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>점도</label>
+          <div>
+            <input type="number" step="any" id="proc_paste_viscosity" placeholder="—">
+            <div class="prop-unit">cP</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 시트화 -->
+      <div class="prop-section">
+        <div class="prop-section-title sheet">🎞️ 시트화</div>
+        <div class="prop-row">
+          <label>캐스팅 두께</label>
+          <div>
+            <input type="number" step="any" id="proc_sheet_cast_thickness" placeholder="—">
+            <div class="prop-unit">μm</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>캐스팅 속도</label>
+          <div>
+            <input type="number" step="any" id="proc_sheet_cast_speed" placeholder="—">
+            <div class="prop-unit">mm/s</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>건조 온도</label>
+          <div>
+            <input type="number" step="any" id="proc_sheet_dry_temp" placeholder="—">
+            <div class="prop-unit">°C</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>건조 시간</label>
+          <div>
+            <input type="number" step="any" id="proc_sheet_dry_time" placeholder="—">
+            <div class="prop-unit">min</div>
+          </div>
+        </div>
+        <div class="toggle-row" style="margin-top:10px;">
+          <input type="checkbox" class="toggle" id="proc_sheet_done">
+          <label class="toggle-label" for="proc_sheet_done">시트화 완료</label>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 측정 물성 -->
+  <div class="card">
+    <div class="card-title">측정 물성</div>
+    <div class="meas-grid">
+
+      <!-- 원료 파우더 -->
+      <div class="prop-section">
+        <div class="prop-section-title powder">🟠 원료 파우더</div>
+        <div class="prop-row">
+          <label>입도 D50</label>
+          <div>
+            <input type="number" step="any" id="p_powder_d50" placeholder="—">
+            <div class="prop-unit">µm</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>비표면적</label>
+          <div>
+            <input type="number" step="any" id="p_powder_ssa" placeholder="—">
+            <div class="prop-unit">m²/g</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Raw 데이터 / 근거</label>
+          <textarea id="raw_powder" rows="3" placeholder="예: 레이저 회절 조건, 측정 장비, 분산매, 파일명 등"></textarea>
+        </div>
+        <div style="margin-top:8px;">
+          <label>측정 날짜</label>
+          <input type="date" id="raw_powder_date">
+        </div>
+      </div>
+
+      <!-- 표면개질 -->
+      <div class="prop-section">
+        <div class="prop-section-title meas-surface">🔬 표면개질</div>
+        <div class="prop-row">
+          <label>제타전위</label>
+          <div>
+            <input type="number" step="any" id="p_surf_zeta" placeholder="—">
+            <div class="prop-unit">eV</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>입도 D50</label>
+          <div>
+            <input type="number" step="any" id="p_surf_d50" placeholder="—">
+            <div class="prop-unit">µm</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Raw 데이터 / 근거</label>
+          <textarea id="raw_surf" rows="3" placeholder="예: DLS 조건, 분산매, pH, 파일명 등"></textarea>
+        </div>
+        <div style="margin-top:8px;">
+          <label>측정 날짜</label>
+          <input type="date" id="raw_surf_date">
+        </div>
+      </div>
+
+      <!-- 페이스트화 -->
+      <div class="prop-section">
+        <div class="prop-section-title meas-paste">🧴 페이스트화</div>
+        <div class="prop-row">
+          <label>점도</label>
+          <div>
+            <input type="number" step="any" id="p_paste_viscosity" placeholder="—">
+            <div class="prop-unit">cP</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>칙소 지수</label>
+          <div>
+            <input type="number" step="any" id="p_paste_thixo" placeholder="—">
+            <div class="prop-unit">—</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>저장 탄성률 (G')</label>
+          <div>
+            <input type="number" step="any" id="p_paste_storage_mod" placeholder="—">
+            <div class="prop-unit">GPa</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>손실 탄성률 (G'')</label>
+          <div>
+            <input type="number" step="any" id="p_paste_loss_mod" placeholder="—">
+            <div class="prop-unit">GPa</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Raw 데이터 / 근거</label>
+          <textarea id="raw_paste" rows="3" placeholder="예: 레오미터 조건, 전단속도, 주파수, 파일명 등"></textarea>
+        </div>
+        <div style="margin-top:8px;">
+          <label>측정 날짜</label>
+          <input type="date" id="raw_paste_date">
+        </div>
+      </div>
+
+      <!-- 시트화 -->
+      <div class="prop-section">
+        <div class="prop-section-title meas-sheet">🎞️ 시트화</div>
+        <div class="prop-row">
+          <label>두께</label>
+          <div>
+            <input type="number" step="any" id="p_sheet_thickness" placeholder="—">
+            <div class="prop-unit">mm</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>산포도</label>
+          <div>
+            <input type="number" step="any" id="p_sheet_scatter" placeholder="—">
+            <div class="prop-unit">%</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>표면조도 Rq</label>
+          <div>
+            <input type="number" step="any" id="p_sheet_rq" placeholder="—">
+            <div class="prop-unit">nm</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>용량</label>
+          <div>
+            <input type="number" step="any" id="p_sheet_capacitance" placeholder="—">
+            <div class="prop-unit">µF</div>
+          </div>
+        </div>
+        <div class="prop-row">
+          <label>DF (유전손실)</label>
+          <div>
+            <input type="number" step="any" id="p_sheet_df" placeholder="—">
+            <div class="prop-unit">—</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Raw 데이터 / 근거</label>
+          <textarea id="raw_sheet" rows="3" placeholder="예: 마이크로미터 측정 위치, LCR 조건, 주파수, 파일명 등"></textarea>
+        </div>
+        <div style="margin-top:8px;">
+          <label>측정 날짜</label>
+          <input type="date" id="raw_sheet_date">
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 기타 물성 -->
+    <div style="margin-top:16px;">
+      <div class="card-title" style="margin-bottom:10px;">기타 물성 (직접 입력)</div>
+      <div id="customPropList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
+      <button class="btn btn-ghost" onclick="addCustomProp()">＋ 물성 항목 추가</button>
+    </div>
+
+    <!-- Raw 데이터 파일 첨부 -->
+    <div style="margin-top:18px;">
+      <div class="card-title" style="margin-bottom:10px;">Raw 데이터 파일 첨부</div>
+      <div id="rawFileList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
+      <button class="btn btn-ghost" onclick="addRawFileRow()">＋ 파일 첨부 란 추가</button>
+      <div style="margin-top:8px; font-size:11px; color:var(--text-muted); line-height:1.6;">
+        예: 입도분석, 레오미터, 표면조도, LCR 원본 파일 등을 여러 개 추가 가능
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn btn-ghost" onclick="clearForm()">초기화</button>
+      <button class="btn btn-primary" id="saveBtn" onclick="saveData()">💾 저장</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== LIST TAB ===== -->
+<div class="section" id="tab-list">
+  <div class="card">
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="샘플ID, 조성ID, 원료ID, 실험자 검색…" oninput="renderTable()">
+      </div>
+      <button class="btn btn-export" onclick="exportCSV()">📥 CSV 내보내기</button>
+      <button class="btn btn-export" onclick="exportJSON()" style="border-color:var(--accent3); color:var(--accent3);">📥 JSON 내보내기</button>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="data-table" id="dataTable">
+        <thead>
+          <tr>
+            <th onclick="sortBy('sampleId')">샘플 ID ↕</th>
+            <th onclick="sortBy('compositionId')">조성 ID ↕</th>
+            <th onclick="sortBy('expDate')">실험일 ↕</th>
+            <th>원료/바인더/첨가제</th>
+            <th onclick="sortBy('p_powder_d50')">D50 파우더 ↕</th>
+            <th onclick="sortBy('p_paste_viscosity')">점도 (cP) ↕</th>
+            <th onclick="sortBy('p_sheet_thickness')">시트 두께 ↕</th>
+            <th onclick="sortBy('p_sheet_df')">DF ↕</th>
+            <th>실험자</th>
+            <th>작업</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- ===== CHART TAB ===== -->
+<div class="section" id="tab-chart">
+  <div class="card">
+    <div class="chart-controls">
+      <div class="form-group" style="min-width:220px; margin:0;">
+        <label>X축 물성</label>
+        <select id="chartX" onchange="renderCharts()">
+          <option value="p_powder_d50">입도 D50 파우더 (µm)</option>
+          <option value="p_powder_ssa">비표면적 (m²/g)</option>
+          <option value="p_surf_zeta">제타전위 (eV)</option>
+          <option value="p_surf_d50">입도 D50 표면개질 후 (µm)</option>
+          <option value="p_paste_viscosity">점도 (cP)</option>
+          <option value="p_paste_thixo">칙소 지수</option>
+          <option value="p_paste_storage_mod">저장 탄성률 (GPa)</option>
+          <option value="p_paste_loss_mod">손실 탄성률 (GPa)</option>
+          <option value="p_sheet_thickness">시트 두께 (mm)</option>
+          <option value="p_sheet_scatter">산포도 (%)</option>
+          <option value="p_sheet_rq">Rq (nm)</option>
+          <option value="p_sheet_capacitance">용량 (µF)</option>
+          <option value="p_sheet_df">DF</option>
+        </select>
+      </div>
+      <div class="form-group" style="min-width:220px; margin:0;">
+        <label>Y축 물성</label>
+        <select id="chartY" onchange="renderCharts()">
+          <option value="p_paste_viscosity">점도 (cP)</option>
+          <option value="p_powder_d50">입도 D50 파우더 (µm)</option>
+          <option value="p_powder_ssa">비표면적 (m²/g)</option>
+          <option value="p_surf_zeta">제타전위 (eV)</option>
+          <option value="p_surf_d50">입도 D50 표면개질 후 (µm)</option>
+          <option value="p_paste_thixo">칙소 지수</option>
+          <option value="p_paste_storage_mod">저장 탄성률 (GPa)</option>
+          <option value="p_paste_loss_mod">손실 탄성률 (GPa)</option>
+          <option value="p_sheet_thickness">시트 두께 (mm)</option>
+          <option value="p_sheet_scatter">산포도 (%)</option>
+          <option value="p_sheet_rq">Rq (nm)</option>
+          <option value="p_sheet_capacitance">용량 (µF)</option>
+          <option value="p_sheet_df">DF</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">산점도: X vs Y 물성</div>
+        <canvas id="scatterChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">시트 두께 분포 (샘플별)</div>
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">점도 vs D50 트렌드</div>
+        <canvas id="lineChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">레이더: 선택 샘플 물성 프로파일</div>
+        <canvas id="radarChart"></canvas>
+        <div style="margin-top:10px;">
+          <label style="font-size:11px; color:var(--text-muted);">비교할 샘플 선택</label>
+          <select id="radarSampleA" onchange="renderCharts()" style="margin-top:4px; width:100%;"><option value="">—</option></select>
+          <select id="radarSampleB" onchange="renderCharts()" style="margin-top:4px; width:100%;"><option value="">—</option></select>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">샘플 상세</div>
+      <button class="btn btn-ghost" style="padding:6px 12px;" onclick="closeModal()">✕ 닫기</button>
+    </div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== STATE ====================
+let data = JSON.parse(localStorage.getItem('gslab_data') || '[]');
+let sortKey = 'expDate';
+let sortDir = -1;
+let currentPage = 1;
+const PAGE_SIZE = 10;
+let editingId = null;
+
+const PROP_LABELS = {
+  p_powder_d50: '입도 D50 파우더 (µm)',
+  p_powder_ssa: '비표면적 (m²/g)',
+  p_surf_zeta: '제타전위 (eV)',
+  p_surf_d50: '입도 D50 표면개질 후 (µm)',
+  p_paste_viscosity: '점도 (cP)',
+  p_paste_thixo: '칙소 지수',
+  p_paste_storage_mod: '저장 탄성률 G\' (GPa)',
+  p_paste_loss_mod: '손실 탄성률 G\'\' (GPa)',
+  p_sheet_thickness: '시트 두께 (mm)',
+  p_sheet_scatter: '산포도 (%)',
+  p_sheet_rq: 'Rq (nm)',
+  p_sheet_capacitance: '용량 (µF)',
+  p_sheet_df: 'DF'
+};
+
+let scatterInst, barInst, lineInst, radarInst;
+
+// ==================== INIT ====================
+window.onload = () => {
+  document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+  addRawFileRow();
+  updateHeaderStats();
+  renderTable();
+};
+
+function save() {
+  localStorage.setItem('gslab_data', JSON.stringify(data));
+  updateHeaderStats();
+}
+
+function updateHeaderStats() {
+  document.getElementById('hTotalSamples').textContent = data.length;
+  const allComps = [...new Set(data.map(d => d.compositionId).filter(Boolean))];
+  document.getElementById('hTotalComps').textContent = allComps.length;
+  if (data.length) {
+    const latest = data.map(d => d.expDate).filter(Boolean).sort().pop();
+    document.getElementById('hLatestDate').textContent = latest ? latest.slice(5).replace('-', '/') : '—';
+  }
+}
+
+// ==================== TABS ====================
+function switchTab(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const tabMap = {
+    input: document.querySelector('.nav-tabs .tab:nth-child(1)'),
+    list: document.querySelector('.nav-tabs .tab:nth-child(2)'),
+    chart: document.querySelector('.nav-tabs .tab:nth-child(3)')
+  };
+  if (tabMap[name]) tabMap[name].classList.add('active');
+  if (name === 'list') renderTable();
+  if (name === 'chart') { populateRadarSelects(); renderCharts(); }
+}
+
+// ==================== ADDITIVE ROWS ====================
+function addAdditiveRow(id = '', note = '') {
+  const list = document.getElementById('additiveList');
+  const idx = list.children.length + 1;
+  const row = document.createElement('div');
+  row.className = 'material-id-row';
+  row.style.animation = 'fadeIn .2s ease';
+  row.innerHTML = `
+    <label>첨가제 (A${idx})</label>
+    <input type="text" class="additive-id" placeholder="예: A${idx}" value="${id}">
+    <input type="text" class="additive-note" placeholder="예: 분산제, 가소제 등" value="${note}">
+    <button class="btn-remove" onclick="this.closest('.material-id-row').remove()" title="삭제">×</button>
+  `;
+  list.appendChild(row);
+}
+
+// ==================== CUSTOM PROPS ====================
+function addCustomProp(name = '', val = '', unit = '') {
+  const list = document.getElementById('customPropList');
+  const row = document.createElement('div');
+  row.style.cssText = 'display:grid; grid-template-columns:1fr 120px 90px 36px; gap:8px; align-items:center;';
+  row.innerHTML = `
+    <input type="text" placeholder="물성 항목명" value="${name}" class="cp-name">
+    <input type="number" step="any" placeholder="값" value="${val}" class="cp-val">
+    <input type="text" placeholder="단위" value="${unit}" class="cp-unit">
+    <button class="btn-remove" onclick="this.closest('div').remove()" title="삭제">×</button>
+  `;
+  list.appendChild(row);
+}
+
+// ==================== RAW FILE ====================
+function addRawFileRow(fileLabel = '', fileCategory = '원료 파우더', fileNote = '') {
+  const list = document.getElementById('rawFileList');
+  const row = document.createElement('div');
+  row.style.cssText = 'display:grid; grid-template-columns:1.1fr 0.9fr 1.2fr 1.2fr 36px; gap:8px; align-items:center;';
+  row.innerHTML = `
+    <input type="text" placeholder="파일 설명 (예: 입도분석 raw, 레오미터 run1)" value="${fileLabel}" class="rf-label">
+    <select class="rf-category">
+      ${['원료 파우더','표면개질','페이스트화','시트화','공통'].map(c => `<option value="${c}" ${c===fileCategory?'selected':''}>${c}</option>`).join('')}
+    </select>
+    <input type="text" placeholder="메모 / 근거" value="${fileNote}" class="rf-note">
+    <input type="file" class="rf-file" multiple>
+    <button class="btn-remove" onclick="this.closest('div').remove()" title="삭제">×</button>
+  `;
+  list.appendChild(row);
+}
+
+function getRawFileAttachments() {
+  const files = [];
+  document.querySelectorAll('#rawFileList > div').forEach(row => {
+    const label = row.querySelector('.rf-label')?.value.trim() || '';
+    const category = row.querySelector('.rf-category')?.value || '';
+    const note = row.querySelector('.rf-note')?.value.trim() || '';
+    const fileInput = row.querySelector('.rf-file');
+    const fileNames = fileInput?.files ? Array.from(fileInput.files).map(f => f.name) : [];
+    if (label || note || fileNames.length) files.push({ label, category, note, fileNames });
+  });
+  return files;
+}
+
+// ==================== SAVE / CLEAR / EDIT ====================
+function saveData() {
+  const sampleId = document.getElementById('sampleId').value.trim();
+  if (!sampleId) { showToast('샘플 ID를 입력해주세요.', true); return; }
+
+  const props = {};
+  Object.keys(PROP_LABELS).forEach(k => {
+    const el = document.getElementById(k);
+    if (el && el.value !== '') props[k] = parseFloat(el.value);
+  });
+
+  const customProps = [];
+  document.querySelectorAll('#customPropList > div').forEach(r => {
+    const name = r.querySelector('.cp-name').value.trim();
+    const val = r.querySelector('.cp-val').value;
+    const unit = r.querySelector('.cp-unit').value.trim();
+    if (name) customProps.push({ name, value: parseFloat(val) || null, unit });
+  });
+
+  // 첨가제 수집
+  const additives = [];
+  document.querySelectorAll('#additiveList .material-id-row').forEach((row, i) => {
+    const id = row.querySelector('.additive-id')?.value.trim() || '';
+    const note = row.querySelector('.additive-note')?.value.trim() || '';
+    if (id) additives.push({ id, note });
+  });
+
+  const rawData = {
+    powder: document.getElementById('raw_powder').value.trim(),
+    powderDate: document.getElementById('raw_powder_date').value,
+    surf: document.getElementById('raw_surf').value.trim(),
+    surfDate: document.getElementById('raw_surf_date').value,
+    paste: document.getElementById('raw_paste').value.trim(),
+    pasteDate: document.getElementById('raw_paste_date').value,
+    sheet: document.getElementById('raw_sheet').value.trim(),
+    sheetDate: document.getElementById('raw_sheet_date').value,
+  };
+
+  const rawFileAttachments = getRawFileAttachments();
+
+  const processConditions = {
+    surf: {
+      ratio: document.getElementById('proc_surf_ratio').value.trim(),
+      rawAmt: _num('proc_surf_raw_amt'),
+      modifierAmt: _num('proc_surf_modifier_amt'),
+      solventAmt: _num('proc_surf_solvent_amt'),
+      temp: _num('proc_surf_temp'),
+      time: _num('proc_surf_time'),
+    },
+    paste: {
+      rawAmt: _num('proc_paste_raw_amt'),
+      binderAmt: _num('proc_paste_binder_amt'),
+      additiveAmt: _num('proc_paste_additive_amt'),
+      solventAmt: _num('proc_paste_solvent_amt'),
+      temp: _num('proc_paste_temp'),
+      time: _num('proc_paste_time'),
+      viscosity: _num('proc_paste_viscosity'),
+    },
+    sheet: {
+      castThickness: _num('proc_sheet_cast_thickness'),
+      castSpeed: _num('proc_sheet_cast_speed'),
+      dryTemp: _num('proc_sheet_dry_temp'),
+      dryTime: _num('proc_sheet_dry_time'),
+      done: document.getElementById('proc_sheet_done').checked,
+    }
+  };
+
+  const record = {
+    id: editingId || Date.now().toString(),
+    workId: document.getElementById('workId').value.trim(),
+    processId: document.getElementById('processId').value.trim(),
+    compositionId: document.getElementById('compositionId').value.trim(),
+    sampleId,
+    rawMaterialId: document.getElementById('rawMaterialId').value.trim(),
+    rawMaterialNote: document.getElementById('rawMaterialNote').value.trim(),
+    binderId: document.getElementById('binderId').value.trim(),
+    binderNote: document.getElementById('binderNote').value.trim(),
+    additives,
+    expDate: document.getElementById('expDate').value,
+    researcher: document.getElementById('researcher').value.trim(),
+    notes: document.getElementById('notes').value.trim(),
+    processConditions,
+    props,
+    rawData,
+    rawFileAttachments,
+    customProps,
+    createdAt: editingId ? (data.find(d => d.id === editingId)?.createdAt || Date.now()) : Date.now(),
+    updatedAt: Date.now()
+  };
+
+  if (editingId) {
+    const idx = data.findIndex(d => d.id === editingId);
+    data[idx] = record;
+    editingId = null;
+    showToast('✅ 데이터가 수정되었습니다.');
+  } else {
+    data.unshift(record);
+    showToast('✅ 데이터가 저장되었습니다.');
+  }
+
+  save();
+  clearForm();
+}
+
+function _num(id) {
+  const el = document.getElementById(id);
+  if (!el || el.value === '') return null;
+  return parseFloat(el.value);
+}
+
+function clearForm() {
+  editingId = null;
+  const ids = [
+    'workId','processId','compositionId','sampleId',
+    'rawMaterialId','rawMaterialNote','binderId','binderNote',
+    'researcher','notes',
+    'proc_surf_ratio','proc_surf_raw_amt','proc_surf_modifier_amt','proc_surf_solvent_amt','proc_surf_temp','proc_surf_time',
+    'proc_paste_raw_amt','proc_paste_binder_amt','proc_paste_additive_amt','proc_paste_solvent_amt','proc_paste_temp','proc_paste_time','proc_paste_viscosity',
+    'proc_sheet_cast_thickness','proc_sheet_cast_speed','proc_sheet_dry_temp','proc_sheet_dry_time',
+    'raw_powder','raw_powder_date','raw_surf','raw_surf_date',
+    'raw_paste','raw_paste_date','raw_sheet','raw_sheet_date'
+  ];
+  ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('proc_sheet_done').checked = false;
+  document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('additiveList').innerHTML = '';
+  document.getElementById('customPropList').innerHTML = '';
+  document.getElementById('rawFileList').innerHTML = '';
+  Object.keys(PROP_LABELS).forEach(k => { const el = document.getElementById(k); if (el) el.value = ''; });
+  addRawFileRow();
+  document.querySelector('#saveBtn').textContent = '💾 저장';
+}
+
+function editRecord(id) {
+  const rec = data.find(d => d.id === id);
+  if (!rec) return;
+  editingId = id;
+
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+
+  set('workId', rec.workId);
+  set('processId', rec.processId);
+  set('compositionId', rec.compositionId);
+  set('sampleId', rec.sampleId);
+  set('rawMaterialId', rec.rawMaterialId);
+  set('rawMaterialNote', rec.rawMaterialNote);
+  set('binderId', rec.binderId);
+  set('binderNote', rec.binderNote);
+  set('expDate', rec.expDate);
+  set('researcher', rec.researcher);
+  set('notes', rec.notes);
+
+  document.getElementById('additiveList').innerHTML = '';
+  (rec.additives || []).forEach(a => addAdditiveRow(a.id, a.note));
+
+  const pc = rec.processConditions || {};
+  const s = pc.surf || {};
+  set('proc_surf_ratio', s.ratio);
+  set('proc_surf_raw_amt', s.rawAmt);
+  set('proc_surf_modifier_amt', s.modifierAmt);
+  set('proc_surf_solvent_amt', s.solventAmt);
+  set('proc_surf_temp', s.temp);
+  set('proc_surf_time', s.time);
+
+  const p = pc.paste || {};
+  set('proc_paste_raw_amt', p.rawAmt);
+  set('proc_paste_binder_amt', p.binderAmt);
+  set('proc_paste_additive_amt', p.additiveAmt);
+  set('proc_paste_solvent_amt', p.solventAmt);
+  set('proc_paste_temp', p.temp);
+  set('proc_paste_time', p.time);
+  set('proc_paste_viscosity', p.viscosity);
+
+  const sh = pc.sheet || {};
+  set('proc_sheet_cast_thickness', sh.castThickness);
+  set('proc_sheet_cast_speed', sh.castSpeed);
+  set('proc_sheet_dry_temp', sh.dryTemp);
+  set('proc_sheet_dry_time', sh.dryTime);
+  document.getElementById('proc_sheet_done').checked = !!sh.done;
+
+  const rd = rec.rawData || {};
+  set('raw_powder', rd.powder); set('raw_powder_date', rd.powderDate);
+  set('raw_surf', rd.surf); set('raw_surf_date', rd.surfDate);
+  set('raw_paste', rd.paste); set('raw_paste_date', rd.pasteDate);
+  set('raw_sheet', rd.sheet); set('raw_sheet_date', rd.sheetDate);
+
+  document.getElementById('rawFileList').innerHTML = '';
+  (rec.rawFileAttachments || []).forEach(f => addRawFileRow(f.label || '', f.category || '원료 파우더', f.note || ''));
+  if (!(rec.rawFileAttachments || []).length) addRawFileRow();
+
+  Object.keys(PROP_LABELS).forEach(k => {
+    const el = document.getElementById(k);
+    if (el) el.value = rec.props[k] !== undefined ? rec.props[k] : '';
+  });
+
+  document.getElementById('customPropList').innerHTML = '';
+  (rec.customProps || []).forEach(cp => addCustomProp(cp.name, cp.value ?? '', cp.unit));
+
+  document.querySelector('#saveBtn').textContent = '✏️ 수정 완료';
+  switchTab('input');
+  showToast('편집 모드로 전환되었습니다.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function deleteRecord(id) {
+  if (!confirm('이 데이터를 삭제하시겠습니까?')) return;
+  data = data.filter(d => d.id !== id);
+  save();
+  renderTable();
+  showToast('🗑️ 삭제되었습니다.');
+}
+
+// ==================== TABLE ====================
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  return data.filter(d => {
+    return !q ||
+      (d.sampleId || '').toLowerCase().includes(q) ||
+      (d.compositionId || '').toLowerCase().includes(q) ||
+      (d.rawMaterialId || '').toLowerCase().includes(q) ||
+      (d.binderId || '').toLowerCase().includes(q) ||
+      (d.researcher || '').toLowerCase().includes(q) ||
+      (d.additives || []).some(a => a.id.toLowerCase().includes(q));
+  }).sort((a, b) => {
+    const av = a[sortKey] ?? a.props?.[sortKey] ?? '';
+    const bv = b[sortKey] ?? b.props?.[sortKey] ?? '';
+    if (av < bv) return -sortDir;
+    if (av > bv) return sortDir;
+    return 0;
+  });
+}
+
+function sortBy(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = -1; }
+  renderTable();
+}
+
+function renderTable() {
+  const filtered = getFiltered();
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  currentPage = Math.min(currentPage, pages);
+  const slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const tbody = document.getElementById('tableBody');
+
+  if (!total) {
+    tbody.innerHTML = `<tr><td colspan="10">
+      <div class="empty-state"><div class="icon">🧪</div><p>저장된 데이터가 없습니다.<br>입력 탭에서 실험 데이터를 추가해보세요.</p></div>
+    </td></tr>`;
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = slice.map(rec => {
+    const matTags = [
+      rec.rawMaterialId ? `<span class="comp-tag" style="border-color:#fb923c; color:#fb923c;">${rec.rawMaterialId}</span>` : '',
+      rec.binderId ? `<span class="comp-tag" style="border-color:#60a5fa; color:#60a5fa;">${rec.binderId}</span>` : '',
+      ...(rec.additives || []).map(a => `<span class="comp-tag" style="border-color:#a78bfa; color:#a78bfa;">${a.id}</span>`)
+    ].filter(Boolean).join('');
+    const pv = k => rec.props[k] != null ? `<span class="val-badge">${rec.props[k]}</span>` : `<span class="val-badge na">—</span>`;
+    return `<tr>
+      <td style="font-family:var(--mono); font-size:12px; color:var(--accent);">${rec.sampleId}</td>
+      <td style="font-family:var(--mono); font-size:12px; color:var(--accent3);">${rec.compositionId || '—'}</td>
+      <td style="color:var(--text-muted); font-size:12px;">${rec.expDate || '—'}</td>
+      <td><div class="comp-tags">${matTags}</div></td>
+      <td>${pv('p_powder_d50')}</td>
+      <td>${pv('p_paste_viscosity')}</td>
+      <td>${pv('p_sheet_thickness')}</td>
+      <td>${pv('p_sheet_df')}</td>
+      <td style="font-size:12px; color:var(--text-muted);">${rec.researcher || '—'}</td>
+      <td><div class="row-actions">
+        <button class="btn-icon" onclick="showDetail('${rec.id}')" title="상세">🔍</button>
+        <button class="btn-icon" onclick="editRecord('${rec.id}')" title="편집">✏️</button>
+        <button class="btn-icon del" onclick="deleteRecord('${rec.id}')" title="삭제">🗑️</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  const pg = document.getElementById('pagination');
+  if (pages <= 1) { pg.innerHTML = ''; return; }
+  let html = '';
+  for (let i = 1; i <= pages; i++) {
+    html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goPage(${i})">${i}</button>`;
+  }
+  pg.innerHTML = `<span style="font-size:12px; color:var(--text-muted); margin-right:8px;">${total}개 결과</span>` + html;
+}
+
+function goPage(p) { currentPage = p; renderTable(); }
+
+// ==================== DETAIL MODAL ====================
+function showDetail(id) {
+  const rec = data.find(d => d.id === id);
+  if (!rec) return;
+  document.getElementById('modalTitle').textContent = rec.sampleId;
+  const pc = rec.processConditions || {};
+  const s = pc.surf || {}, p2 = pc.paste || {}, sh = pc.sheet || {};
+  const rd = rec.rawData || {};
+
+  let html = `
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px;">
+      <div><span style="font-size:11px; color:var(--text-muted);">작업 ID</span><br><strong style="font-family:var(--mono); color:var(--accent);">${rec.workId || '—'}</strong></div>
+      <div><span style="font-size:11px; color:var(--text-muted);">공정 ID</span><br><strong style="font-family:var(--mono); color:var(--accent);">${rec.processId || '—'}</strong></div>
+      <div><span style="font-size:11px; color:var(--text-muted);">조성 ID</span><br><strong style="font-family:var(--mono); color:var(--accent3);">${rec.compositionId || '—'}</strong></div>
+      <div><span style="font-size:11px; color:var(--text-muted);">실험일</span><br><strong>${rec.expDate || '—'}</strong></div>
+      <div><span style="font-size:11px; color:var(--text-muted);">실험자</span><br><strong>${rec.researcher || '—'}</strong></div>
+      <div><span style="font-size:11px; color:var(--text-muted);">비고</span><br><strong>${rec.notes || '—'}</strong></div>
+    </div>
+
+    <div class="card-title" style="margin-bottom:10px;">원료 구성 ID</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+      <div style="background:var(--surface2); border-radius:8px; padding:10px; min-width:140px;">
+        <div style="font-size:10px; color:#fb923c; margin-bottom:4px;">원료 (D)</div>
+        <div style="font-family:var(--mono); font-size:15px;">${rec.rawMaterialId || '—'}</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${rec.rawMaterialNote || ''}</div>
+      </div>
+      <div style="background:var(--surface2); border-radius:8px; padding:10px; min-width:140px;">
+        <div style="font-size:10px; color:#60a5fa; margin-bottom:4px;">바인더 (B)</div>
+        <div style="font-family:var(--mono); font-size:15px;">${rec.binderId || '—'}</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${rec.binderNote || ''}</div>
+      </div>
+      ${(rec.additives || []).map((a, i) => `
+        <div style="background:var(--surface2); border-radius:8px; padding:10px; min-width:140px;">
+          <div style="font-size:10px; color:#a78bfa; margin-bottom:4px;">첨가제 A${i + 1}</div>
+          <div style="font-family:var(--mono); font-size:15px;">${a.id || '—'}</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${a.note || ''}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="card-title" style="margin-bottom:10px;">공정 조건</div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px;">
+      <div style="background:var(--surface2); border-radius:8px; padding:10px;">
+        <div style="font-size:10px; color:#34d399; margin-bottom:6px;">🔬 표면개질</div>
+        <div style="font-size:12px;">조성비: ${s.ratio || '—'}</div>
+        <div style="font-size:12px;">원료 양: ${s.rawAmt ?? '—'} g</div>
+        <div style="font-size:12px;">개질제 양: ${s.modifierAmt ?? '—'} g</div>
+        <div style="font-size:12px;">용매 양: ${s.solventAmt ?? '—'} mL</div>
+        <div style="font-size:12px;">반응 온도: ${s.temp ?? '—'} °C</div>
+        <div style="font-size:12px;">반응 시간: ${s.time ?? '—'} min</div>
+      </div>
+      <div style="background:var(--surface2); border-radius:8px; padding:10px;">
+        <div style="font-size:10px; color:#60a5fa; margin-bottom:6px;">🧴 페이스트화</div>
+        <div style="font-size:12px;">원료 양: ${p2.rawAmt ?? '—'} g</div>
+        <div style="font-size:12px;">바인더 양: ${p2.binderAmt ?? '—'} g</div>
+        <div style="font-size:12px;">첨가제 양: ${p2.additiveAmt ?? '—'} g</div>
+        <div style="font-size:12px;">용매 양: ${p2.solventAmt ?? '—'} mL</div>
+        <div style="font-size:12px;">혼합 온도: ${p2.temp ?? '—'} °C</div>
+        <div style="font-size:12px;">혼합 시간: ${p2.time ?? '—'} min</div>
+        <div style="font-size:12px;">점도: ${p2.viscosity ?? '—'} cP</div>
+      </div>
+      <div style="background:var(--surface2); border-radius:8px; padding:10px;">
+        <div style="font-size:10px; color:#a78bfa; margin-bottom:6px;">🎞️ 시트화</div>
+        <div style="font-size:12px;">캐스팅 두께: ${sh.castThickness ?? '—'} μm</div>
+        <div style="font-size:12px;">캐스팅 속도: ${sh.castSpeed ?? '—'} mm/s</div>
+        <div style="font-size:12px;">건조 온도: ${sh.dryTemp ?? '—'} °C</div>
+        <div style="font-size:12px;">건조 시간: ${sh.dryTime ?? '—'} min</div>
+        <div style="font-size:12px; margin-top:6px;">시트화 완료: <strong style="color:${sh.done ? 'var(--accent)' : 'var(--danger)'};">${sh.done ? '✓ 완료' : '✗ 미완료'}</strong></div>
+      </div>
+    </div>
+
+    <div class="card-title" style="margin-bottom:10px;">측정 물성</div>
+    <div style="margin-bottom:8px; font-size:11px; color:var(--text-muted);">🟠 원료 파우더</div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;">
+  `;
+
+  const propGroups = {
+    '🟠 원료 파우더': ['p_powder_d50','p_powder_ssa'],
+    '🔬 표면개질': ['p_surf_zeta','p_surf_d50'],
+    '🧴 페이스트화': ['p_paste_viscosity','p_paste_thixo','p_paste_storage_mod','p_paste_loss_mod'],
+    '🎞️ 시트화': ['p_sheet_thickness','p_sheet_scatter','p_sheet_rq','p_sheet_capacitance','p_sheet_df'],
+  };
+
+  html += '</div><div style="display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-bottom:16px;">';
+  Object.entries(propGroups).forEach(([groupName, keys]) => {
+    html += `<div style="background:var(--surface2); border-radius:8px; padding:12px;">
+      <div style="font-size:10px; color:var(--text-muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:1px;">${groupName}</div>
+      <div style="display:grid; gap:6px;">`;
+    keys.forEach(k => {
+      const v = rec.props[k];
+      html += `<div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:12px;">${PROP_LABELS[k] || k}</span>
+        <span style="font-family:var(--mono); font-size:13px; color:${v != null ? 'var(--accent)' : 'var(--text-muted)'};">${v != null ? v : '—'}</span>
+      </div>`;
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+
+  // Raw 데이터
+  html += `<div class="card-title" style="margin:16px 0 10px;">Raw 데이터 / 근거</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
+      ${[
+        ['원료 파우더', rd.powder, rd.powderDate],
+        ['표면개질', rd.surf, rd.surfDate],
+        ['페이스트화', rd.paste, rd.pasteDate],
+        ['시트화', rd.sheet, rd.sheetDate],
+      ].map(([label, text, date]) => `
+        <div style="background:var(--surface2); border-radius:8px; padding:10px;">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:4px;">${label}</div>
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:6px;">측정 날짜: ${date || '—'}</div>
+          <div style="white-space:pre-wrap; font-size:12px;">${text || '—'}</div>
+        </div>
+      `).join('')}
+    </div>`;
+
+  // 첨부 파일
+  html += `<div class="card-title" style="margin:16px 0 10px;">첨부 파일</div>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:16px;">
+      ${(rec.rawFileAttachments && rec.rawFileAttachments.length) ? rec.rawFileAttachments.map(file => `
+        <div style="background:var(--surface2); border-radius:8px; padding:10px;">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:4px;">${file.category || '공통'} / ${file.label || '설명 없음'}</div>
+          <div style="font-size:12px; margin-bottom:4px; white-space:pre-wrap;">${file.note || '—'}</div>
+          <div style="font-size:11px; color:var(--text-muted);">${(file.fileNames && file.fileNames.length) ? file.fileNames.join(', ') : '선택된 파일 없음'}</div>
+        </div>
+      `).join('') : `<div style="background:var(--surface2); border-radius:8px; padding:10px; color:var(--text-muted);">첨부 파일 없음</div>`}
+    </div>`;
+
+  // 기타 물성
+  if (rec.customProps && rec.customProps.length) {
+    html += `<div class="card-title" style="margin:16px 0 10px;">기타 물성</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">`;
+    rec.customProps.forEach(cp => {
+      html += `<div style="background:var(--surface2); border-radius:8px; padding:10px;">
+        <div style="font-size:10px; color:var(--text-muted); margin-bottom:4px;">${cp.name}${cp.unit ? ' (' + cp.unit + ')' : ''}</div>
+        <div style="font-family:var(--mono); font-size:15px; color:var(--accent3);">${cp.value != null ? cp.value : '—'}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('detailModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('detailModal').classList.remove('open');
+}
+
+document.getElementById('detailModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// ==================== EXPORT ====================
+function exportCSV() {
+  if (!data.length) { showToast('내보낼 데이터가 없습니다.', true); return; }
+  const propKeys = Object.keys(PROP_LABELS);
+  const header = [
+    '작업ID','공정ID','조성ID','샘플ID','원료ID','바인더ID','첨가제ID','실험일','실험자','비고',
+    '표면개질_조성비','표면개질_원료양(g)','표면개질_개질제양(g)','표면개질_용매양(mL)','표면개질_온도(°C)','표면개질_시간(min)',
+    '페이스트화_원료양(g)','페이스트화_바인더양(g)','페이스트화_첨가제양(g)','페이스트화_용매양(mL)','페이스트화_온도(°C)','페이스트화_시간(min)','페이스트화_점도(cP)',
+    '시트화_캐스팅두께(μm)','시트화_캐스팅속도(mm/s)','시트화_건조온도(°C)','시트화_건조시간(min)','시트화완료',
+    ...Object.values(PROP_LABELS)
+  ];
+  const rows = data.map(rec => {
+    const pc = rec.processConditions || {};
+    const s = pc.surf || {}, p = pc.paste || {}, sh = pc.sheet || {};
+    const additiveIds = (rec.additives || []).map(a => a.id).join(' | ');
+    const propVals = propKeys.map(k => rec.props[k] ?? '');
+    return [
+      rec.workId||'', rec.processId||'', rec.compositionId||'', rec.sampleId||'',
+      rec.rawMaterialId||'', rec.binderId||'', additiveIds,
+      rec.expDate||'', rec.researcher||'', rec.notes||'',
+      s.ratio||'', s.rawAmt??'', s.modifierAmt??'', s.solventAmt??'', s.temp??'', s.time??'',
+      p.rawAmt??'', p.binderAmt??'', p.additiveAmt??'', p.solventAmt??'', p.temp??'', p.time??'', p.viscosity??'',
+      sh.castThickness??'', sh.castSpeed??'', sh.dryTemp??'', sh.dryTime??'', sh.done?'완료':'미완료',
+      ...propVals
+    ];
+  });
+  const csv = [header, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  download('\uFEFF' + csv, 'gslab_export.csv', 'text/csv');
+  showToast('📥 CSV 내보내기 완료!');
+}
+
+function exportJSON() {
+  if (!data.length) { showToast('내보낼 데이터가 없습니다.', true); return; }
+  download(JSON.stringify(data, null, 2), 'gslab_export.json', 'application/json');
+  showToast('📥 JSON 내보내기 완료!');
+}
+
+function download(content, filename, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = filename;
+  a.click();
+}
+
+// ==================== CHARTS ====================
+function populateRadarSelects() {
+  ['radarSampleA', 'radarSampleB'].forEach(id => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">—</option>' + data.map(d =>
+      `<option value="${d.id}" ${d.id === cur ? 'selected' : ''}>${d.sampleId}</option>`
+    ).join('');
+  });
+}
+
+function renderCharts() {
+  const xKey = document.getElementById('chartX').value;
+  const yKey = document.getElementById('chartY').value;
+
+  // Scatter
+  const scatterPoints = data.filter(d => d.props[xKey] != null && d.props[yKey] != null).map(d => ({
+    x: d.props[xKey], y: d.props[yKey], label: d.sampleId
+  }));
+  if (scatterInst) scatterInst.destroy();
+  scatterInst = new Chart(document.getElementById('scatterChart'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: `${PROP_LABELS[xKey] || xKey} vs ${PROP_LABELS[yKey] || yKey}`,
+        data: scatterPoints,
+        backgroundColor: '#00e5c0',
+        pointRadius: 6, pointHoverRadius: 9
+      }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#e8eaf0' } } },
+      scales: {
+        x: { title: { display: true, text: PROP_LABELS[xKey] || xKey, color: '#6b7a99' }, grid: { color: '#1e2433' }, ticks: { color: '#6b7a99' } },
+        y: { title: { display: true, text: PROP_LABELS[yKey] || yKey, color: '#6b7a99' }, grid: { color: '#1e2433' }, ticks: { color: '#6b7a99' } }
+      }
+    }
+  });
+
+  // Bar - 시트 두께
+  const barData = data.filter(d => d.props.p_sheet_thickness != null).slice(0, 12);
+  if (barInst) barInst.destroy();
+  barInst = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: barData.map(d => d.sampleId),
+      datasets: [{
+        label: '시트 두께 (mm)',
+        data: barData.map(d => d.props.p_sheet_thickness),
+        backgroundColor: barData.map((_, i) => `hsl(${260 + i * 10}, 70%, 60%)`),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#e8eaf0' } } },
+      scales: {
+        x: { grid: { color: '#1e2433' }, ticks: { color: '#6b7a99', maxRotation: 45 } },
+        y: { grid: { color: '#1e2433' }, ticks: { color: '#6b7a99' } }
+      }
+    }
+  });
+
+  // Line - 점도 vs 샘플 순서
+  const lineData = data.filter(d => d.props.p_paste_viscosity != null).slice(0, 15);
+  if (lineInst) lineInst.destroy();
+  lineInst = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: {
+      labels: lineData.map(d => d.sampleId),
+      datasets: [{
+        label: '점도 (cP)',
+        data: lineData.map(d => d.props.p_paste_viscosity),
+        borderColor: '#60a5fa',
+        backgroundColor: 'rgba(96,165,250,0.15)',
+        pointBackgroundColor: '#60a5fa',
+        tension: 0.3,
+        fill: true
+      }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: '#e8eaf0' } } },
+      scales: {
+        x: { grid: { color: '#1e2433' }, ticks: { color: '#6b7a99', maxRotation: 45 } },
+        y: { grid: { color: '#1e2433' }, ticks: { color: '#6b7a99' }, title: { display: true, text: 'cP', color: '#6b7a99' } }
+      }
+    }
+  });
+
+  // Radar
+  const radarProps = ['p_powder_d50','p_surf_zeta','p_paste_viscosity','p_paste_thixo','p_sheet_thickness','p_sheet_rq','p_sheet_df'];
+  const radarLabels = radarProps.map(k => {
+    const l = PROP_LABELS[k] || k;
+    return l.split(' ')[0];
+  });
+  const datasets = [];
+  const radarColors = [
+    { bg: 'rgba(0,229,192,0.2)', border: '#00e5c0' },
+    { bg: 'rgba(167,139,250,0.2)', border: '#a78bfa' }
+  ];
+  const normalize = (rec) => {
+    const vals = radarProps.map(k => rec.props[k] ?? 0);
+    const max = Math.max(...vals, 1);
+    return vals.map(v => (v / max * 100).toFixed(1));
+  };
+
+  ['radarSampleA', 'radarSampleB'].forEach((selId, i) => {
+    const selVal = document.getElementById(selId).value;
+    const rec = selVal ? data.find(d => d.id === selVal) : data[i];
+    if (rec) datasets.push({
+      label: rec.sampleId,
+      data: normalize(rec),
+      backgroundColor: radarColors[i].bg,
+      borderColor: radarColors[i].border,
+      pointBackgroundColor: radarColors[i].border
+    });
+  });
+
+  if (radarInst) radarInst.destroy();
+  radarInst = new Chart(document.getElementById('radarChart'), {
+    type: 'radar',
+    data: { labels: radarLabels, datasets },
+    options: {
+      plugins: { legend: { labels: { color: '#e8eaf0' } } },
+      scales: { r: { grid: { color: '#2a3347' }, ticks: { display: false }, pointLabels: { color: '#6b7a99' } } }
+    }
+  });
+}
+
+// ==================== TOAST ====================
+function showToast(msg, error = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (error ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 3000);
+}
+</script>
+</body>
+</html>
